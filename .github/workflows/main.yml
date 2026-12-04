@@ -1,69 +1,113 @@
-#include <tamtypes.h>
-#include <kernel.h>
-#include <sifrpc.h>
-#include <loadfile.h>
-#include <iopcontrol.h>
-#include <iopheap.h>
-#include <sbv_patches.h>
-#include <gsKit.h>
-#include <dmaKit.h>
-#include <gsToolkit.h>
-#include <unistd.h>
-#include <string.h>
+name: Build PS2 AutoBoot Loader
 
-extern unsigned char splash_jpg[];
-extern unsigned int size_splash_jpg;
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
 
-static void reset_iop(void)
-{
-    SifInitRpc(0);
-    while (!SifIopReset("", 0)) {};
-    while (!SifIopSync()) {};
-    SifInitRpc(0);
-    sbv_patch_enable_lmb();
-    sbv_patch_disable_prefix_check();
-}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ps2dev/ps2dev:latest
 
-int main(int argc, char *argv[])
-{
-    GSGLOBAL *gsGlobal;
-    GSTEXTURE splashTex;
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    reset_iop();
+      - name: Generate C source and Makefile
+        run: |
+          cat << 'EOF' > main.c
+          #include <tamtypes.h>
+          #include <kernel.h>
+          #include <sifrpc.h>
+          #include <loadfile.h>
+          #include <iopcontrol.h>
+          #include <iopheap.h>
+          #include <sbv_patches.h>
+          #include <gsKit.h>
+          #include <dmaKit.h>
+          #include <gsToolkit.h>
+          #include <unistd.h>
+          #include <string.h>
 
-    dmaKit_init(D_CTRL_RELE_OFF, D_CTRL_MFD_OFF, D_CTRL_STS_UNSPEC,
-                D_CTRL_STD_OFF, D_CTRL_RCYC_8, 1 << DMA_CHANNEL_GIF);
-    dmaKit_chan_init(DMA_CHANNEL_GIF);
+          extern unsigned char splash_bmp[];
+          extern unsigned int size_splash_bmp;
 
-    gsGlobal = gsKit_init_global();
-    gsGlobal->DoubleBuffering = GS_SETTING_OFF;
-    gsGlobal->ZBuffering = GS_SETTING_OFF;
-    gsKit_init_screen(gsGlobal);
-    gsKit_mode_switch(gsGlobal, GS_ONESHOT);
+          static void reset_iop(void)
+          {
+              SifInitRpc(0);
+              while (!SifIopReset("", 0)) {};
+              while (!SifIopSync()) {};
+              SifInitRpc(0);
+              sbv_patch_enable_lmb();
+              sbv_patch_disable_prefix_check();
+          }
 
-    memset(&splashTex, 0, sizeof(GSTEXTURE));
-    if (gsKit_texture_jpeg_from_memory(gsGlobal, &splashTex, splash_jpg, size_splash_jpg, GS_CLUT_TEXTURE) == 0)
-    {
-        gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
-        gsKit_prim_sprite_texture(gsGlobal, &splashTex,
-                                  0.0f, 0.0f, 0.0f, 0.0f,
-                                  (float)gsGlobal->Width, (float)gsGlobal->Height,
-                                  (float)splashTex.Width, (float)splashTex.Height,
-                                  1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0x00));
-        gsKit_queue_exec(gsGlobal);
-        gsKit_sync_flip(gsGlobal);
-    }
+          int main(int argc, char *argv[])
+          {
+              GSGLOBAL *gsGlobal;
+              GSTEXTURE splashTex;
 
-    sleep(3);
+              reset_iop();
 
-    gsKit_vram_clear(gsGlobal);
-    gsKit_deinit_global(gsGlobal);
+              dmaKit_init(D_CTRL_RELE_OFF, D_CTRL_MFD_OFF, D_CTRL_STS_UNSPEC,
+                          D_CTRL_STD_OFF, D_CTRL_RCYC_8, 1 << DMA_CHANNEL_GIF);
+              dmaKit_chan_init(DMA_CHANNEL_GIF);
 
-    char *exec_args[1];
-    exec_args[0] = "cdfs:/GAME.SFC";
+              gsGlobal = gsKit_init_global();
+              gsGlobal->DoubleBuffering = GS_SETTING_OFF;
+              gsGlobal->ZBuffering = GS_SETTING_OFF;
+              gsKit_init_screen(gsGlobal);
+              gsKit_mode_switch(gsGlobal, GS_ONESHOT);
 
-    SifExitRpc();
-    LoadExecPS2("cdrom0:\\BOOT.01;1", 1, exec_args);
+              memset(&splashTex, 0, sizeof(GSTEXTURE));
+              if (gsKit_texture_bmp_from_memory(gsGlobal, &splashTex, splash_bmp, size_splash_bmp, GS_CLUT_TEXTURE) == 0)
+              {
+                  gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
+                  gsKit_prim_sprite_texture(gsGlobal, &splashTex,
+                                            0.0f, 0.0f, 0.0f, 0.0f,
+                                            (float)gsGlobal->Width, (float)gsGlobal->Height,
+                                            (float)splashTex.Width, (float)splashTex.Height,
+                                            1, GS_SETREG_RGBAQ(0x80, 0x80, 0x80, 0x80, 0x00));
+                  gsKit_queue_exec(gsGlobal);
+                  gsKit_sync_flip(gsGlobal);
+              }
 
-    return 0;
-}
+              sleep(3);
+
+              gsKit_vram_clear(gsGlobal);
+              gsKit_deinit_global(gsGlobal);
+
+              char *exec_args[1];
+              exec_args[0] = "cdfs:/GAME.SFC";
+
+              SifExitRpc();
+              LoadExecPS2("cdrom0:\\BOOT.01;1", 1, exec_args);
+
+              return 0;
+          }
+          EOF
+
+          cat << 'EOF' > Makefile
+          EE_BIN = NBIL_004.10
+          EE_OBJS = main.o splash.o
+          EE_LIBS = -lgskit -ldmakit -lgskit_toolkit -ljpeg -lpng -lz -lpatches
+
+          all: $(EE_BIN)
+
+          splash.c: splash.bmp
+          	bin2c splash.bmp splash.c splash_bmp
+
+          include $(PS2SDK)/samples/Makefile.pref
+          include $(PS2SDK)/samples/Makefile.eeglobal
+          EOF
+
+      - name: Compile NBIL_004.10
+        run: make
+
+      - name: Upload NBIL_004.10 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NBIL_004.10
+          path: NBIL_004.10
