@@ -30,9 +30,10 @@ jobs:
           #include <sbv_patches.h>
           #include <gsKit.h>
           #include <dmaKit.h>
-          #include <gsToolkit.h>
           #include <unistd.h>
+          #include <stdlib.h>
           #include <string.h>
+          #include <malloc.h>
 
           extern unsigned char splash_bmp[];
           extern unsigned int size_splash_bmp;
@@ -45,6 +46,47 @@ jobs:
               SifInitRpc(0);
               sbv_patch_enable_lmb();
               sbv_patch_disable_prefix_check();
+          }
+
+          static int load_bmp_texture(GSGLOBAL *gsGlobal, GSTEXTURE *tex, const unsigned char *bmp)
+          {
+              if (bmp[0] != 'B' || bmp[1] != 'M') return -1;
+
+              u32 dataOffset = *(const u32 *)(bmp + 0x0A);
+              int width = *(const int *)(bmp + 0x12);
+              int height = *(const int *)(bmp + 0x16);
+              u16 bpp = *(const u16 *)(bmp + 0x1C);
+              int topDown = (height < 0);
+              int absHeight = topDown ? -height : height;
+
+              if (bpp != 24 && bpp != 32) return -1;
+
+              tex->Width = width;
+              tex->Height = absHeight;
+              tex->PSM = GS_PSM_CT24;
+              tex->Filter = GS_FILTER_LINEAR;
+              tex->Mem = (u32 *)memalign(128, width * absHeight * 3);
+              if (!tex->Mem) return -1;
+
+              u8 *dst = (u8 *)tex->Mem;
+              int bytesPerPixel = bpp / 8;
+              int rowStride = (width * bytesPerPixel + 3) & ~3;
+
+              for (int y = 0; y < absHeight; y++)
+              {
+                  int srcY = topDown ? y : (absHeight - 1 - y);
+                  const u8 *srcRow = bmp + dataOffset + srcY * rowStride;
+                  for (int x = 0; x < width; x++)
+                  {
+                      dst[(y * width + x) * 3 + 0] = srcRow[x * bytesPerPixel + 2];
+                      dst[(y * width + x) * 3 + 1] = srcRow[x * bytesPerPixel + 1];
+                      dst[(y * width + x) * 3 + 2] = srcRow[x * bytesPerPixel + 0];
+                  }
+              }
+
+              tex->Vram = gsKit_vram_alloc(gsGlobal, gsKit_texture_size(tex->Width, tex->Height, tex->PSM), GSKIT_ALLOC_USERBUFFER);
+              gsKit_texture_upload(gsGlobal, tex);
+              return 0;
           }
 
           int main(int argc, char *argv[])
@@ -65,7 +107,7 @@ jobs:
               gsKit_mode_switch(gsGlobal, GS_ONESHOT);
 
               memset(&splashTex, 0, sizeof(GSTEXTURE));
-              if (gsKit_texture_bmp_from_memory(gsGlobal, &splashTex, splash_bmp, size_splash_bmp, GS_CLUT_TEXTURE) == 0)
+              if (load_bmp_texture(gsGlobal, &splashTex, splash_bmp) == 0)
               {
                   gsKit_clear(gsGlobal, GS_SETREG_RGBAQ(0x00, 0x00, 0x00, 0x00, 0x00));
                   gsKit_prim_sprite_texture(gsGlobal, &splashTex,
@@ -95,7 +137,9 @@ jobs:
           cat << 'EOF' > Makefile
           EE_BIN = NBIL_004.10
           EE_OBJS = main.o splash.o
-          EE_LIBS = -lgskit -ldmakit -lgskit_toolkit -ljpeg -lpng -lz -lpatches
+          EE_INCS += -I$(GSKIT)/include -I/usr/local/ps2dev/gsKit/include
+          EE_LDFLAGS += -L$(GSKIT)/lib -L/usr/local/ps2dev/gsKit/lib
+          EE_LIBS = -lgskit -ldmakit -lpatches
 
           all: $(EE_BIN)
 
