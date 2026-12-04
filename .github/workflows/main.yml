@@ -24,8 +24,8 @@ jobs:
         working-directory: fbalpha2012_cps2
         run: |
           make -f makefile.libretro platform=ps2 \
-            CC="mips64r5900el-ps2-elf-gcc" \
-            CXX="mips64r5900el-ps2-elf-g++" \
+            CC="mips64r5900el-ps2-elf-gcc -Wno-error=incompatible-pointer-types -Wno-incompatible-pointer-types" \
+            CXX="mips64r5900el-ps2-elf-g++ -fpermissive" \
             AR="mips64r5900el-ps2-elf-ar" \
             STATIC_LINKING=1 -j$(nproc)
 
