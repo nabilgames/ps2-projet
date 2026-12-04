@@ -124,13 +124,11 @@ jobs:
               gsKit_vram_clear(gsGlobal);
               gsKit_deinit_global(gsGlobal);
 
-              char *exec_args[3];
-              exec_args[0] = "-c";
-              exec_args[1] = "mc0:/RETROARCH/retroarch.cfg";
-              exec_args[2] = "cdfs:/GAME.SFC";
+              char *exec_args[1];
+              exec_args[0] = "cdfs:/GAME.SFC";
 
               SifExitRpc();
-              LoadExecPS2("cdrom0:\\BOOT.01;1", 3, exec_args);
+              LoadExecPS2("cdrom0:\\BOOT.01;1", 1, exec_args);
 
               return 0;
           }
