@@ -1,4 +1,4 @@
-name: Build FBAlpha 2012 CPS2 PS2 Native
+name: Build FBAlpha 2012 CPS2 PS2
 
 on:
   push:
@@ -20,12 +20,12 @@ jobs:
           git clone --depth 1 https://github.com/libretro/fbalpha2012_cps2.git
           git clone --depth 1 https://github.com/libretro/RetroArch.git
 
-      - name: Compile CPS2 static library with PS2 flags
+      - name: Compile CPS2 static library for PS2
         working-directory: fbalpha2012_cps2
         run: |
           make -f makefile.libretro platform=unix STATIC_LINKING=1 \
-            CC="mips64r5900el-ps2-elf-gcc -G0 -O2 -DPS2 -D__PS2__ -D_FILE_OFFSET_BITS=32 -DMSB_FIRST=0 -Wno-error=incompatible-pointer-types -Wno-incompatible-pointer-types" \
-            CXX="mips64r5900el-ps2-elf-g++ -G0 -O2 -DPS2 -D__PS2__ -D_FILE_OFFSET_BITS=32 -DMSB_FIRST=0 -fpermissive" \
+            CC="mips64r5900el-ps2-elf-gcc -G0 -O2 -D_FILE_OFFSET_BITS=32 -D__LIBRETRO__ -Wno-error=incompatible-pointer-types -Wno-incompatible-pointer-types" \
+            CXX="mips64r5900el-ps2-elf-g++ -G0 -O2 -D_FILE_OFFSET_BITS=32 -D__LIBRETRO__ -fpermissive" \
             AR="mips64r5900el-ps2-elf-ar" \
             fpic="" -j$(nproc)
 
@@ -33,7 +33,6 @@ jobs:
         working-directory: RetroArch
         run: |
           cp ../fbalpha2012_cps2/fbalpha2012_cps2_libretro.so libretro_ps2.a
-          make -f Makefile.ps2 clean
           make -f Makefile.ps2 -j$(nproc)
           ELF_FILE=$(find . -maxdepth 1 -name "*.elf" | head -n 1)
           cp "$ELF_FILE" ../fbalpha2012_cps2_libretro_ps2.elf
