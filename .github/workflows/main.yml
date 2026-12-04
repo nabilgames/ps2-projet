@@ -20,20 +20,20 @@ jobs:
           git clone --depth 1 https://github.com/libretro/fbalpha2012_cps2.git
           git clone --depth 1 https://github.com/libretro/RetroArch.git
 
-      - name: Compile CPS2 static library (.a) for PS2
+      - name: Compile CPS2 static library for PS2
         working-directory: fbalpha2012_cps2
         run: |
           make -f makefile.libretro platform=unix STATIC_LINKING=1 \
             CC="mips64r5900el-ps2-elf-gcc -G0 -O2 -Wno-error=incompatible-pointer-types -Wno-incompatible-pointer-types" \
             CXX="mips64r5900el-ps2-elf-g++ -G0 -O2 -fpermissive" \
             AR="mips64r5900el-ps2-elf-ar" \
-            -j$(nproc)
-          ls -la *.a
+            fpic="" -j$(nproc)
+          ls -lh fbalpha2012_cps2_libretro.so
 
       - name: Link with RetroArch PS2 to produce .elf
         working-directory: RetroArch
         run: |
-          cp ../fbalpha2012_cps2/fbalpha2012_cps2_libretro.a libretro_ps2.a
+          cp ../fbalpha2012_cps2/fbalpha2012_cps2_libretro.so libretro_ps2.a
           make -f Makefile.ps2 -j$(nproc)
           cp retroarchps2.elf ../fbalpha2012_cps2_libretro_ps2.elf
 
