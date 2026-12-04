@@ -28,14 +28,15 @@ jobs:
             CXX="mips64r5900el-ps2-elf-g++ -G0 -O2 -fpermissive" \
             AR="mips64r5900el-ps2-elf-ar" \
             fpic="" -j$(nproc)
-          ls -lh fbalpha2012_cps2_libretro.so
 
       - name: Link with RetroArch PS2 to produce .elf
         working-directory: RetroArch
         run: |
           cp ../fbalpha2012_cps2/fbalpha2012_cps2_libretro.so libretro_ps2.a
           make -f Makefile.ps2 -j$(nproc)
-          cp retroarchps2.elf ../fbalpha2012_cps2_libretro_ps2.elf
+          ELF_FILE=$(find . -maxdepth 1 -name "*.elf" | head -n 1)
+          echo "Generated ELF: $ELF_FILE"
+          cp "$ELF_FILE" ../fbalpha2012_cps2_libretro_ps2.elf
 
       - name: Upload CPS2 ELF artifact
         uses: actions/upload-artifact@v4
