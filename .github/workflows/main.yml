@@ -32,7 +32,9 @@ jobs:
       - name: Link with RetroArch PS2 to produce .elf
         working-directory: RetroArch
         run: |
-          cp ../fbalpha2012_cps2/fbalpha2012_cps2_libretro_ps2.a libretro_ps2.a
+          CORE_LIB=$(find ../fbalpha2012_cps2 -name "*.a" | head -n 1)
+          echo "Found core library: $CORE_LIB"
+          cp "$CORE_LIB" libretro_ps2.a
           make -f Makefile.ps2 -j$(nproc)
           cp retroarchps2.elf ../fbalpha2012_cps2_libretro_ps2.elf
 
