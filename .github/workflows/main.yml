@@ -1,4 +1,4 @@
-name: Build FBAlpha 2012 CPS2 PS2
+name: Build NeoCD Libretro PS2
 
 on:
   push:
@@ -15,16 +15,16 @@ jobs:
       - name: Install build tools
         run: apk add --no-cache make git bash
 
-      - name: Clone fbalpha2012_cps2 and RetroArch
+      - name: Clone neocd_libretro and RetroArch
         run: |
-          git clone --depth 1 https://github.com/libretro/fbalpha2012_cps2.git
+          git clone --depth 1 https://github.com/libretro/neocd_libretro.git
           git clone --depth 1 https://github.com/libretro/RetroArch.git
 
-      - name: Compile CPS2 static library for PS2
-        working-directory: fbalpha2012_cps2
+      - name: Compile NeoCD static library for PS2
+        working-directory: neocd_libretro
         run: |
-          make -f makefile.libretro platform=unix STATIC_LINKING=1 \
-            CC="mips64r5900el-ps2-elf-gcc -G0 -O2 -D_FILE_OFFSET_BITS=32 -D__LIBRETRO__ -Wno-error=incompatible-pointer-types -Wno-incompatible-pointer-types" \
+          make platform=unix STATIC_LINKING=1 \
+            CC="mips64r5900el-ps2-elf-gcc -G0 -O2 -D_FILE_OFFSET_BITS=32 -D__LIBRETRO__" \
             CXX="mips64r5900el-ps2-elf-g++ -G0 -O2 -D_FILE_OFFSET_BITS=32 -D__LIBRETRO__ -fpermissive" \
             AR="mips64r5900el-ps2-elf-ar" \
             fpic="" -j$(nproc)
@@ -32,13 +32,14 @@ jobs:
       - name: Link with RetroArch PS2 to produce .elf
         working-directory: RetroArch
         run: |
-          cp ../fbalpha2012_cps2/fbalpha2012_cps2_libretro.so libretro_ps2.a
+          STATIC_LIB=$(find ../neocd_libretro -name "*libretro*.a" -o -name "*libretro*.so" | head -n 1)
+          cp "$STATIC_LIB" libretro_ps2.a
           make -f Makefile.ps2 -j$(nproc)
           ELF_FILE=$(find . -maxdepth 1 -name "*.elf" | head -n 1)
-          cp "$ELF_FILE" ../fbalpha2012_cps2_libretro_ps2.elf
+          cp "$ELF_FILE" ../neocd_libretro_ps2.elf
 
-      - name: Upload CPS2 ELF artifact
+      - name: Upload NeoCD ELF artifact
         uses: actions/upload-artifact@v4
         with:
-          name: fbalpha2012_cps2_libretro_ps2
-          path: fbalpha2012_cps2_libretro_ps2.elf
+          name: neocd_libretro_ps2
+          path: neocd_libretro_ps2.elf
