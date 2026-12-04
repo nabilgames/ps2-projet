@@ -15,6 +15,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install make
+        run: apk add --no-cache make
+
       - name: Generate C source and Makefile
         run: |
           cat << 'EOF' > main.c
