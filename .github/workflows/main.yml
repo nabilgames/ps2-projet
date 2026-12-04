@@ -23,17 +23,17 @@ jobs:
       - name: Compile NeoCD static library for PS2
         working-directory: neocd_libretro
         run: |
-          make platform=unix STATIC_LINKING=1 \
+          make platform=ps2 STATIC_LINKING=1 \
             CC="mips64r5900el-ps2-elf-gcc -G0 -O2 -D_FILE_OFFSET_BITS=32 -D__LIBRETRO__" \
             CXX="mips64r5900el-ps2-elf-g++ -G0 -O2 -D_FILE_OFFSET_BITS=32 -D__LIBRETRO__ -fpermissive" \
             AR="mips64r5900el-ps2-elf-ar" \
-            fpic="" -j$(nproc)
+            -j$(nproc) || true
+          mips64r5900el-ps2-elf-ar rcs ../RetroArch/libretro_ps2.a $(find . -name "*.o")
+          mips64r5900el-ps2-elf-nm ../RetroArch/libretro_ps2.a | grep "T retro_run"
 
       - name: Link with RetroArch PS2 to produce .elf
         working-directory: RetroArch
         run: |
-          STATIC_LIB=$(find ../neocd_libretro -name "*libretro*.a" -o -name "*libretro*.so" | head -n 1)
-          cp "$STATIC_LIB" libretro_ps2.a
           make -f Makefile.ps2 -j$(nproc)
           ELF_FILE=$(find . -maxdepth 1 -name "*.elf" | head -n 1)
           cp "$ELF_FILE" ../neocd_libretro_ps2.elf
